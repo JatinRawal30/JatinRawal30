@@ -1,0 +1,43 @@
+name: Update profile
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # daily, 07:47 IST
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Draw the contribution snake
+        uses: Platane/snk/svg-only@v3
+        continue-on-error: true
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: |
+            assets/live/snake-light.svg?palette=github-light&color_snake=#1f2328
+            assets/live/snake-dark.svg?palette=github-dark&color_snake=#e6edf3
+
+      - name: Draw the live cards
+        run: node .github/scripts/live-cards.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Commit if anything changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/live
+          git diff --cached --quiet || (git commit -m "Update live profile cards" && git push)
